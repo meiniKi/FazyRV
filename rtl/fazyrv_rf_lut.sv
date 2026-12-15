@@ -1,4 +1,4 @@
-// Copyright (c) 2023 - 2024 Meinhard Kissich
+// Copyright (c) 2023 - 2026 Meinhard Kissich
 // SPDX-License-Identifier: MIT
 // -----------------------------------------------------------------------------
 // File  :  fazyrv_rf_lut.sv
@@ -6,6 +6,7 @@
 //
 // Param
 //  - CHUNKSIZE   Data path width of the core.
+//  - RVE         Implement RV32E instead of default RV32I.
 //
 // Ports
 //  - clk_i       Clock input, sensitive to rising edge.
@@ -19,7 +20,7 @@
 //  - ra_o        Output data part of r1 address.
 //  - rb_o        Output data part of r2 address.
 //
-//  - rd_i        Register address r2.
+//  - rd_i        Register address rd.
 //  - res_i       Input data part for rd.
 //  - we_i        Write enable.
 //
@@ -27,7 +28,7 @@
 // -----------------------------------------------------------------------------
 
 
-module fazyrv_rf_lut #( parameter CHUNKSIZE=2 )
+module fazyrv_rf_lut #( parameter CHUNKSIZE=2, parameter RVE=0 )
 (
   input  logic              clk_i,
   input  logic              rst_in,
@@ -52,31 +53,34 @@ module fazyrv_rf_lut #( parameter CHUNKSIZE=2 )
 `endif
 );
 
+localparam N_REGS = (RVE == 0) ? 32 : 16;
+localparam AW     = $clog2(N_REGS);
+
 // Note: all regs shifted, may be optimized for energy
 //       by only shifting rs1, rs2, and rd
 // r0 will be optimized by the tools
 
-logic [CHUNKSIZE-1:0] rdat [32];
-logic [31:0]          we;
+logic [CHUNKSIZE-1:0] rdat [N_REGS];
+logic [N_REGS-1:0]     we;
 
-assign ra_o   = rdat[rs1_i];
-assign rb_o   = rdat[rs2_i];
+assign ra_o   = rdat[rs1_i[AW-1:0]];
+assign rb_o   = rdat[rs2_i[AW-1:0]];
 
 `ifdef RISCV_FORMAL
-  logic [31:0] dbg [32];
+  logic [31:0] dbg [N_REGS];
   
-  assign we         = {31'b0, we_i&rst_in} << rd_i;
+  assign we         = {{(N_REGS-1){1'b0}}, we_i&rst_in} << rd_i;
   assign dbg[0]     = 'b0;
-  assign dbg_res_o  = dbg[rd_i];
+  assign dbg_res_o  = dbg[rd_i[AW-1:0]];
 `else
-  assign we = {31'b0, we_i} << rd_i;
+  assign we = {{(N_REGS-1){1'b0}}, we_i} << rd_i;
 `endif
 
 
 generate
   genvar i;
-  assign rdat[0] = 32'b0;
-  for (i=1; i<32; i=i+1) begin
+  assign rdat[0] = '0;
+  for (i=1; i<N_REGS; i=i+1) begin : regs_a
     logic [CHUNKSIZE-1:0] din;
     logic [CHUNKSIZE-1:0] dout;
     assign din      = we[i] ? res_i : dout;
@@ -115,22 +119,6 @@ endgenerate
 (* keep *) logic [31:0] r13;
 (* keep *) logic [31:0] r14;
 (* keep *) logic [31:0] r15;
-(* keep *) logic [31:0] r16;
-(* keep *) logic [31:0] r17;
-(* keep *) logic [31:0] r18;
-(* keep *) logic [31:0] r19;
-(* keep *) logic [31:0] r20;
-(* keep *) logic [31:0] r21;
-(* keep *) logic [31:0] r22;
-(* keep *) logic [31:0] r23;
-(* keep *) logic [31:0] r24;
-(* keep *) logic [31:0] r25;
-(* keep *) logic [31:0] r26;
-(* keep *) logic [31:0] r27;
-(* keep *) logic [31:0] r28;
-(* keep *) logic [31:0] r29;
-(* keep *) logic [31:0] r30;
-(* keep *) logic [31:0] r31;
 
 assign r1   = regs_a[1].i_reg.reg_r;
 assign r2   = regs_a[2].i_reg.reg_r;
@@ -147,22 +135,44 @@ assign r12  = regs_a[12].i_reg.reg_r;
 assign r13  = regs_a[13].i_reg.reg_r;
 assign r14  = regs_a[14].i_reg.reg_r;
 assign r15  = regs_a[15].i_reg.reg_r;
-assign r16  = regs_a[16].i_reg.reg_r;
-assign r17  = regs_a[17].i_reg.reg_r;
-assign r18  = regs_a[18].i_reg.reg_r;
-assign r19  = regs_a[19].i_reg.reg_r;
-assign r20  = regs_a[20].i_reg.reg_r;
-assign r21  = regs_a[21].i_reg.reg_r;
-assign r22  = regs_a[22].i_reg.reg_r;
-assign r23  = regs_a[23].i_reg.reg_r;
-assign r24  = regs_a[24].i_reg.reg_r;
-assign r25  = regs_a[25].i_reg.reg_r;
-assign r26  = regs_a[26].i_reg.reg_r;
-assign r27  = regs_a[27].i_reg.reg_r;
-assign r28  = regs_a[28].i_reg.reg_r;
-assign r29  = regs_a[29].i_reg.reg_r;
-assign r30  = regs_a[30].i_reg.reg_r;
-assign r31  = regs_a[31].i_reg.reg_r;
+
+generate
+  if (N_REGS == 32) begin
+    (* keep *) logic [31:0] r16;
+    (* keep *) logic [31:0] r17;
+    (* keep *) logic [31:0] r18;
+    (* keep *) logic [31:0] r19;
+    (* keep *) logic [31:0] r20;
+    (* keep *) logic [31:0] r21;
+    (* keep *) logic [31:0] r22;
+    (* keep *) logic [31:0] r23;
+    (* keep *) logic [31:0] r24;
+    (* keep *) logic [31:0] r25;
+    (* keep *) logic [31:0] r26;
+    (* keep *) logic [31:0] r27;
+    (* keep *) logic [31:0] r28;
+    (* keep *) logic [31:0] r29;
+    (* keep *) logic [31:0] r30;
+    (* keep *) logic [31:0] r31;
+
+    assign r16  = regs_a[16].i_reg.reg_r;
+    assign r17  = regs_a[17].i_reg.reg_r;
+    assign r18  = regs_a[18].i_reg.reg_r;
+    assign r19  = regs_a[19].i_reg.reg_r;
+    assign r20  = regs_a[20].i_reg.reg_r;
+    assign r21  = regs_a[21].i_reg.reg_r;
+    assign r22  = regs_a[22].i_reg.reg_r;
+    assign r23  = regs_a[23].i_reg.reg_r;
+    assign r24  = regs_a[24].i_reg.reg_r;
+    assign r25  = regs_a[25].i_reg.reg_r;
+    assign r26  = regs_a[26].i_reg.reg_r;
+    assign r27  = regs_a[27].i_reg.reg_r;
+    assign r28  = regs_a[28].i_reg.reg_r;
+    assign r29  = regs_a[29].i_reg.reg_r;
+    assign r30  = regs_a[30].i_reg.reg_r;
+    assign r31  = regs_a[31].i_reg.reg_r;
+  end
+endgenerate
 
 `endif
 
